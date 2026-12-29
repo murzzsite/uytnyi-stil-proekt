@@ -22,6 +22,20 @@ packageSelect.addEventListener('change',updateCalculation);
 document.querySelectorAll('[data-package]').forEach(a=>a.addEventListener('click',()=>{packageSelect.value=a.dataset.package;updateCalculation();}));
 const form=document.getElementById('leadForm'), status=document.getElementById('formStatus');
 document.getElementById('calcContact').addEventListener('click',()=>{if(area.valueAsNumber>=1&&area.valueAsNumber<=100000)form.elements.area.value=area.value;form.elements.package.value=names[packageSelect.value];});
+function requestDetails(fields, search) {
+  const extra = {};
+  const params = new URLSearchParams(search);
+  const isMatch = (key, value) => params.getAll(key).length === 1 && params.get(key) === value;
+  if (isMatch('utm_source','cpa') && isMatch('utm_campaign','commercial_msk')) {
+    extra['Метка ссылки'] = 'CPA · коммерческие помещения · Москва и область';
+  }
+  const format = Object.keys(names).find(key => names[key] === fields.package.value);
+  const size = fields.area.valueAsNumber;
+  if (format && Number.isFinite(size) && size >= 1 && size <= 100000) {
+    extra['Ориентир по выбранному формату'] = 'от ' + numberFormat.format(Math.round(size * rates[format])) + ' ₽';
+  }
+  return extra;
+}
 function say(text,error=false){status.textContent=text;status.classList.toggle('error',error);}
 form.addEventListener('submit',async e=>{
   e.preventDefault();const f=form.elements;
@@ -31,7 +45,7 @@ form.addEventListener('submit',async e=>{
   f.area.setAttribute('aria-invalid','false');
   const b=form.querySelector('button[type=submit]');b.disabled=true;say('Отправляем заявку…');
   try{
-    const r=await fetch(LEAD_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name.value.trim(),phone:f.phone.value.trim(),'Тип помещения':f.object.value,'Площадь, м²':f.area.value,'Формат':f.package.value,'Комментарий':f.message.value.trim(),'Согласие на обработку ПД':'да',_gotcha:f._gotcha.value})});
+    const r=await fetch(LEAD_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name.value.trim(),phone:f.phone.value.trim(),'Тип помещения':f.object.value,'Площадь, м²':f.area.value,'Формат':f.package.value,...requestDetails(f,window.location.search),'Комментарий':f.message.value.trim(),'Согласие на обработку ПД':'да',_gotcha:f._gotcha.value})});
     if(!r.ok||!(await r.json()).ok)throw new Error('delivery');
     form.reset();say('Заявка отправлена. Свяжемся с вами по указанному контакту.');
   }catch{say('Не удалось отправить заявку. Свяжитесь с нами по указанным контактам или в Telegram.',true);}finally{b.disabled=false;}
